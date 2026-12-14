@@ -8,7 +8,7 @@
 #define UART_H
 #include <stddef.h>
 #include <pthread.h>
-#include <stdatomic.h>>
+#include <stdatomic.h>
 
 #define RX_SIZE 256
 #define TX_SIZE 256

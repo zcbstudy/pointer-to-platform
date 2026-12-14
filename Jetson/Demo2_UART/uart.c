@@ -297,9 +297,7 @@ void *uart_keybread_thread(void *arg)
 
     while(1)
     {
-        pthread_mutex_lock(&ctx->rx_mutex);
-        int stop = ctx->stop;
-        pthread_mutex_unlock(&ctx->rx_mutex);
+        int stop = atomic_load(&ctx->stop);
         // 检查stop是否停止
         if(stop == 1)
         {
@@ -346,11 +344,13 @@ void *uart_keybread_thread(void *arg)
                 {
                     memcpy(&ctx->tx_buf[ctx->tx_len],buf,(size_t)n);
                     ctx->tx_len += (size_t)n;
+                    pthread_cond_signal(&ctx->tx_cond);
                 }else{
                     pthread_mutex_unlock(&ctx->tx_mutex);
                     fprintf(stderr,"TX buffer overflow\n");
                     break;
                 }
+            pthread_mutex_unlock(&ctx->tx_mutex);
             }else if(n == 0)
             {
                 // 读到0 表示对端关闭
@@ -388,12 +388,57 @@ void *uart_tx_thread(void *arg)
 {
     UartContext *ctx = (UartContext *)arg;
     unsigned char buf[TX_SIZE];
+    size_t len = 0;
+    size_t offset = 0;
     while(1)
     {
         pthread_mutex_lock(&ctx->tx_mutex);
-        while(ctx->tx_len == 0 && !ctx->stop)
+        while(ctx->tx_len == 0 && atomic_load(&ctx->stop) == 0)ctx->stop)
         {
             pthread_cond_wait(&ctx->tx_cond,&ctx->tx_mutex);
         }
+        if(atomic_load(&ctx->stop) == 1 && ctx->tx_len == 0)
+        {
+            pthread_mutex_unlock(&ctx->tx_mutex);
+            break;
+        }
+        len = ctx->tx_len;
+        memcpy(buf,ctx->tx_buf,len);
+        ctx->tx_len = 0;
+        pthread_mutex_unlock(&ctx->tx_mutex);
+        offset = 0;
+        while(offset < len)
+        {
+            ssize_t w = write(ctx->fd,buf + offset,len - offset);
+            if(w == -1)
+            {
+                if(errno == EINTR)
+                {
+                    continue;
+                }
+                perror("write");
+                break;
+            }
+            if(w > 0)
+            {
+                offset += (size_t)w;
+            }
+            if(w == 0)
+            {
+                break;
+            }
+        }
+        if(offset < len)
+        {
+            break;
+        }
     }
+    pthread_mutex_lock(&ctx->tx_mutex);
+    atomic_store(&ctx->stop,1);
+    pthread_cond_broadcast(&ctx->tx_cond);
+    pthread_mutex_unlock(&ctx->tx_mutex);
+    pthread_mutex_lock(&ctx->rx_mutex);
+    pthread_cond_broadcast(&ctx->rx_cond);
+    pthread_mutex_unlock(&ctx->rx_mutex);
+    return NULL;
 }
