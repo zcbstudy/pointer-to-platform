@@ -405,7 +405,7 @@ void *uart_tx_thread(void *arg)
         len = ctx->tx_len;
         memcpy(buf,ctx->tx_buf,len);
         ctx->tx_len = 0;
-        pthread_mutex_unlock(&ctx->tx_mutex);
+        pthread_mutex_unlock(&ctx->tx_mutex nm);
         offset = 0;
         while(offset < len)
         {
@@ -441,4 +441,25 @@ void *uart_tx_thread(void *arg)
     pthread_cond_broadcast(&ctx->rx_cond);
     pthread_mutex_unlock(&ctx->rx_mutex);
     return NULL;
+}
+void uart_rx_process(UartContext *ctx)
+{
+    size_t len = ctx->rx_len;
+    size_t offset = 0;
+    unsigned char buf[RX_SIZE];
+
+    // memcpy(buf, ctx->rx_buf,len);
+    while(1)
+    {
+        pthread_mutex_lock(&ctx->rx_mutex);
+        while(ctx->rx_len == 0 && atomic_load(&ctx->stop) == 0)
+        {
+            pthread_cond_wait(&ctx->rx_cond,&ctx->rx_mutex);
+        }    
+        if(atomic_load(&ctx->stop) == 1)
+        {
+            pthread_mutex_unlock(&ctx->rx_mutex);
+            break;
+        }
+    }
 }
