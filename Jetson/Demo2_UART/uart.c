@@ -393,7 +393,7 @@ void *uart_tx_thread(void *arg)
     while(1)
     {
         pthread_mutex_lock(&ctx->tx_mutex);
-        while(ctx->tx_len == 0 && atomic_load(&ctx->stop) == 0)ctx->stop)
+        while(ctx->tx_len == 0 && atomic_load(&ctx->stop) == 0)
         {
             pthread_cond_wait(&ctx->tx_cond,&ctx->tx_mutex);
         }
@@ -405,7 +405,7 @@ void *uart_tx_thread(void *arg)
         len = ctx->tx_len;
         memcpy(buf,ctx->tx_buf,len);
         ctx->tx_len = 0;
-        pthread_mutex_unlock(&ctx->tx_mutex nm);
+        pthread_mutex_unlock(&ctx->tx_mutex);
         offset = 0;
         while(offset < len)
         {
@@ -444,7 +444,7 @@ void *uart_tx_thread(void *arg)
 }
 void uart_rx_process(UartContext *ctx)
 {
-    size_t len = ctx->rx_len;
+    size_t len = 0;
     size_t offset = 0;
     unsigned char buf[RX_SIZE];
 
@@ -459,6 +459,29 @@ void uart_rx_process(UartContext *ctx)
         if(atomic_load(&ctx->stop) == 1)
         {
             pthread_mutex_unlock(&ctx->rx_mutex);
+            break;
+        }
+        len = ctx->rx_len;
+        memcpy(buf, ctx->rx_buf,len);
+        ctx->rx_len = 0;
+        pthread_mutex_unlock(&ctx->rx_mutex);
+        offset = 0;
+        ssize_t w = write(STDOUT_FILENO,buf+offset,len-offset);
+        if(w == -1)
+        {
+            if(errno == EINTR)
+            {
+                continue;
+            }
+            perror("write");
+            break;
+        }
+        if(w > 0)
+        {
+            offset += (size_t)w;
+        }
+        if(w == 0)
+        {
             break;
         }
     }
