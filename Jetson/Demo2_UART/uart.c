@@ -78,6 +78,8 @@ void uart_request_stop(UartContext *ctx)
 
 UartResult uart_init(UartContext *ctx, const char *device)
 {
+    UartResult result;
+    
 	//检查参数
     if(ctx == NULL || device == NULL)
     {
@@ -102,63 +104,55 @@ UartResult uart_init(UartContext *ctx, const char *device)
     int configure = uart_configure(fd);
     if(configure == -1)
     {
-        if(close(fd) == -1)
-        {
-            perror("close");
-            return UART_ERR_CLOSE;
-        }
-        return UART_ERR_CONFIG;
+        result = UART_ERR_CONFIG;
+        goto close_fd;
     }
 				
 	// 初始化mutex
 	if(pthread_mutex_init(&ctx->rx_mutex, NULL) != 0)
 	{
-		  if(close(fd) == -1)
-        {
-            perror("close");
-            return UART_ERR_CLOSE;
-        }
-		return UART_ERR_MUTEX;
+		result = UART_ERR_MUTEX;
+        goto close_fd;
 	}
 
     if(pthread_mutex_init(&ctx->tx_mutex,NULL) != 0)
     {
-        if(close(fd) == -1)
-        {
-            perror("close");
-            return UART_ERR_CLOSE;
-        }
-        return UART_ERR_MUTEX;
+        result = UART_ERR_MUTEX;
+        goto destroy_rx_mutex;
     }
 				
 	// 初始化cond
 	if(pthread_cond_init(&ctx->rx_cond, NULL) != 0)
 	{
-        pthread_mutex_destroy(&ctx->rx_mutex);
-        pthread_mutex_destroy(&ctx->tx_mutex);
-		if(close(fd) == -1)
-        {
-            perror("close");
-            return UART_ERR_CLOSE;
-        }
-		return UART_ERR_COND;
+		result = UART_ERR_COND;
+        goto destroy_tx_mutex;
 	}
 				
     if(pthread_cond_init(&ctx->tx_cond, NULL) != 0)
     {
+        result UART_ERR_CLOSE;
+        goto destroy_rx_cond;
+    }
+	ctx->fd = fd;
+	return UART_OK;
+
+    destroy_rx_cond:
         pthread_mutex_destroy(&ctx->rx_cond);
+
+    destroy_tx_mutex:
         pthread_mutex_destroy(&ctx->tx_mutex);
-        pthread_mutex_destory(&ctx->rx_mutex);
-        if(close(fd) == 1)
+
+    destroy_rx_mutex:
+        pthread_mutex_destroy(&ctx->rx_mutex);
+				
+    close_fd:
+        if(close(fd) == -1)
         {
             perror("close");
             return UART_ERR_CLOSE;
         }
-        return UART_ERR_CLOSE;
-    }
-	ctx->fd = fd;
-	return UART_OK;
-				
+        return result;
+
 }
 
 UartResult uart_destroy(UartContext *ctx)
@@ -292,7 +286,7 @@ void *uart_rx_thread(void *arg)
         }
     }
     uart_request_stop(ctx);
-    return;
+    return NULL;
 }
 
 void *uart_keybread_thread(void *arg)
@@ -379,7 +373,7 @@ void *uart_keybread_thread(void *arg)
         }
     }
     uart_request_stop(ctx);
-    return;
+    return NULL;
 }
 
 /*
@@ -446,7 +440,7 @@ void *uart_tx_thread(void *arg)
         }
     }
     uart_request_stop(ctx);
-    return;
+    return NULL;
 }
 
 
