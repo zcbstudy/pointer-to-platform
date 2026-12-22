@@ -155,27 +155,41 @@ UartResult uart_init(UartContext *ctx, const char *device)
 
 }
 
-UartResult uart_destroy(UartContext *ctx)
+UartDestroyResult uart_destroy(UartContext *ctx)
 {
     //检查参数
     if(ctx == NULL)
     {
-    	return UART_ERR_PARAM;
+    	return UART_DESTROY_ERR_PARAM;
+    }
+
+    UartDestroyResult result = UART_DESTROY_OK;
+
+    // 销毁tx——cond
+    if(pthread_cond_destroy(&ctx->tx_cond) != 0)
+    {
+       result |= UART_DESTROY_ERR_TX_COND;
     }
 
     // 销毁条件变量
     if(pthread_cond_destroy(&ctx->rx_cond) != 0)
     {
-        return UART_ERR_COND;
+       result |= UART_DESTROY_ERR_RX_COND ;
+    }
+
+    // 销毁tx锁
+    if(pthread_mutex_destroy(&ctx->tx_mutex) != 0)
+    {
+        result |= UART_DESTROY_ERR_TX_MUTEX;
     }
 
     // 销毁互斥锁
     if(pthread_mutex_destroy(&ctx->rx_mutex) != 0)
     {
-        return UART_ERR_MUTEX;
+        result |= UART_DESTROY_ERR_RX_MUTEX;
     }
     // fd置为-1 并且关闭串口
-        if (ctx->fd != -1)
+    if (ctx->fd != -1)
     {
         int ret = close(ctx->fd);
 
@@ -184,11 +198,11 @@ UartResult uart_destroy(UartContext *ctx)
         if (ret == -1)
         {
             perror("close");
-            return UART_ERR_CLOSE;
+            result |= UART_DESTROY_ERR_CLOSE;
         }
     }
 
-    return UART_OK;   
+    return result;   
 }
 void *uart_rx_thread(void *arg)
 {
@@ -496,4 +510,3 @@ void uart_rx_process(UartContext *ctx)
     uart_request_stop(ctx);
     return;
 }
-

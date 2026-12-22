@@ -47,6 +47,17 @@ typedef enum
     UART_ERR_CLOSE = -6
 } UartResult;
 
+typedef enum
+{
+    UART_DESTROY_OK           = 0u,
+    UART_DESTROY_ERR_TX_COND  = 1u << 0,
+    UART_DESTROY_ERR_RX_COND  = 1u << 1,
+    UART_DESTROY_ERR_TX_MUTEX = 1u << 2,
+    UART_DESTROY_ERR_RX_MUTEX = 1u << 3,
+    UART_DESTROY_ERR_CLOSE    = 1u << 4,
+    UART_DESTROY_ERR_PARAM    = 1u << 5
+} UartDestroyResult;
+
 // UART 配置
 int uart_configure(int fd);
 
