@@ -59,6 +59,23 @@ int uart_configure(int fd)
 	return 0; 
 }
 
+// 封装
+void uart_request_stop(UartContext *ctx)
+{
+    atomic_store(&ctx->stop,1);
+
+    pthread_mutex_lock(&ctx->rx_mutex);
+    pthread_cond_broadcast(&ctx->rx_cond);
+    pthread_mutex_unlock(&ctx->rx_mutex);
+
+    pthread_mutex_lock(&ctx->tx_mutex);
+    pthread_cond_broadcast(&ctx->tx_cond);
+    pthread_mutex_unlock(&ctx->tx_mutex);
+}
+
+
+
+
 UartResult uart_init(UartContext *ctx, const char *device)
 {
 	//检查参数
@@ -274,14 +291,8 @@ void *uart_rx_thread(void *arg)
             } 
         }
     }
-    pthread_mutex_lock(&ctx->rx_mutex);
-    atomic_store(&ctx->stop,1);
-    pthread_cond_broadcast(&ctx->rx_cond);
-    pthread_mutex_unlock(&ctx->rx_mutex);
-    pthread_mutex_lock(&ctx->tx_mutex);
-    pthread_cond_broadcast(&ctx->tx_cond);
-    pthread_mutex_unlock(&ctx->tx_mutex);
-    return NULL;
+    uart_request_stop(ctx);
+    return;
 }
 
 void *uart_keybread_thread(void *arg)
@@ -367,7 +378,8 @@ void *uart_keybread_thread(void *arg)
             } 
         }
     }
-    return NULL;
+    uart_request_stop(ctx);
+    return;
 }
 
 /*
@@ -433,15 +445,11 @@ void *uart_tx_thread(void *arg)
             break;
         }
     }
-    pthread_mutex_lock(&ctx->tx_mutex);
-    atomic_store(&ctx->stop,1);
-    pthread_cond_broadcast(&ctx->tx_cond);
-    pthread_mutex_unlock(&ctx->tx_mutex);
-    pthread_mutex_lock(&ctx->rx_mutex);
-    pthread_cond_broadcast(&ctx->rx_cond);
-    pthread_mutex_unlock(&ctx->rx_mutex);
-    return NULL;
+    uart_request_stop(ctx);
+    return;
 }
+
+
 void uart_rx_process(UartContext *ctx)
 {
     size_t len = 0;
@@ -466,23 +474,33 @@ void uart_rx_process(UartContext *ctx)
         ctx->rx_len = 0;
         pthread_mutex_unlock(&ctx->rx_mutex);
         offset = 0;
-        ssize_t w = write(STDOUT_FILENO,buf+offset,len-offset);
-        if(w == -1)
+        while(offset < len)
         {
-            if(errno == EINTR)
+            ssize_t w = write(STDOUT_FILENO,buf+offset,len-offset);
+            if(w == -1)
             {
-                continue;
+                if(errno == EINTR)
+                {
+                    continue;
+                }
+                perror("write");
+                break;
             }
-            perror("write");
-            break;
+            if(w > 0)
+            {
+                offset += (size_t)w;
+            }
+            if(w == 0)
+            {
+                break;
+            }
         }
-        if(w > 0)
-        {
-            offset += (size_t)w;
-        }
-        if(w == 0)
+        if(offset < len)
         {
             break;
         }
     }
+    uart_request_stop(ctx);
+    return;
 }
+

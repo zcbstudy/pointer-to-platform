@@ -68,4 +68,7 @@ UartResult uart_destroy(UartContext *ctx);
 // UART RX消费程序
 void uart_rx_process(UartContext *ctx);
 
+// UART 停止机制
+void uart_request_stop(UartContext *ctx);
+
 #endif
