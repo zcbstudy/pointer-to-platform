@@ -79,7 +79,7 @@ void uart_request_stop(UartContext *ctx)
 UartResult uart_init(UartContext *ctx, const char *device)
 {
     UartResult result;
-    
+
 	//检查参数
     if(ctx == NULL || device == NULL)
     {
@@ -130,14 +130,14 @@ UartResult uart_init(UartContext *ctx, const char *device)
 				
     if(pthread_cond_init(&ctx->tx_cond, NULL) != 0)
     {
-        result UART_ERR_CLOSE;
+        result = UART_ERR_CLOSE;
         goto destroy_rx_cond;
     }
 	ctx->fd = fd;
 	return UART_OK;
 
     destroy_rx_cond:
-        pthread_mutex_destroy(&ctx->rx_cond);
+        pthread_cond_destroy(&ctx->rx_cond);
 
     destroy_tx_mutex:
         pthread_mutex_destroy(&ctx->tx_mutex);
@@ -341,7 +341,6 @@ void *uart_keybread_thread(void *arg)
         {
             // 把键盘的数据当作文件读进
             ssize_t n = read(STDIN_FILENO,buf,sizeof(buf));
-            int count = 0;
             if(n > 0)
             { 
                 pthread_mutex_lock(&ctx->tx_mutex);
