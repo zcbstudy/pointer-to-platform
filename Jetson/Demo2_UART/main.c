@@ -12,6 +12,7 @@ int main(int argc, char *argv[])
     pthread_t keyboard_tid;
     int exit_status = EXIT_FAILURE;
     UartDestroyResult errors;
+    UartJoinResult join_errors = UART_JOIN_OK;
 
     if(argc != 2)
     {
@@ -49,6 +50,14 @@ int main(int argc, char *argv[])
         goto join_tx;
     }
 
+    uart_rx_process(&ctx);
+    exit_status = EXIT_SUCCESS;
+
+    if(pthread_join(keyboard_tid , NULL) != 0)
+    {
+        fprintf(stderr, "回收线程失败\n");
+        join_errors |= UART_JOIN_ERR_KEYBOARD;
+    }
 
 
     join_tx:
@@ -56,42 +65,34 @@ int main(int argc, char *argv[])
         if(pthread_join(tx_tid,NULL) != 0)
         {
             fprintf(stderr, "回收线程失败\n");
-            return EXIT_FAILURE;
+            join_errors |= UART_JOIN_ERR_TX;
         }
 
     join_rx:
         if(pthread_join(rx_tid,NULL) != 0)
         {
             fprintf(stderr, "回收线程失败\n");
-            return EXIT_FAILURE;
+            
+            join_errors |= UART_JOIN_ERR_RX;
         }
 
     destroy_uart:
+        if(join_errors != UART_JOIN_OK)
+        {
+            fprintf(stderr, "线程回收异常，跳过资源销毁，错误掩码 0x%X\n", join_errors);
+            return EXIT_FAILURE;
+        }
         errors = uart_destroy(&ctx);
-        if(errors & UART_DESTROY_ERR_TX_COND)
+       
+        if(errors != UART_DESTROY_OK)
         {
-            fprintf(stderr, "TX销毁失败，错误码：%d\n", errors);
-        }
-
-        if(errors & UART_DESTROY_ERR_RX_COND)
-        {
-            fprintf(stderr, "rX销毁失败，错误码：%d\n", errors);
-        }
-
-        if(errors & UART_DESTROY_ERR_CLOSE)
-        {
-            fprintf(stderr, "串口销毁失败，错误码：%d\n", errors);
-        }
-
-        if(errors == UART_DESTROY_OK)
+        fprintf(stderr, "UART资源销毁失败，错误掩码 0x%X\n",errors);
+        exit_status = EXIT_FAILURE;
+        }else
         {
             printf("释放完全\n");
         }
 
     return exit_status;
-        
-
-    
-
 }
 

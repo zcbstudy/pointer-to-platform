@@ -58,6 +58,14 @@ typedef enum
     UART_DESTROY_ERR_PARAM    = 1u << 5
 } UartDestroyResult;
 
+typedef enum
+{
+    UART_JOIN_OK           = 0u,
+    UART_JOIN_ERR_RX       = 1u << 0,
+    UART_JOIN_ERR_TX       = 1u << 1,
+    UART_JOIN_ERR_KEYBOARD = 1u << 2
+} UartJoinResult;
+
 // UART 配置
 int uart_configure(int fd);
 
