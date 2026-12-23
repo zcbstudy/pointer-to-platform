@@ -130,7 +130,7 @@ UartResult uart_init(UartContext *ctx, const char *device)
 				
     if(pthread_cond_init(&ctx->tx_cond, NULL) != 0)
     {
-        result = UART_ERR_CLOSE;
+        result = UART_ERR_COND;
         goto destroy_rx_cond;
     }
 	ctx->fd = fd;

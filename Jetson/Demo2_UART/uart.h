@@ -74,7 +74,7 @@ void *uart_keybread_thread(void *arg);
 void *uart_tx_thread(void *arg);
 
 // UART 资源清理
-UartResult uart_destroy(UartContext *ctx);
+UartDestroyResult uart_destroy(UartContext *ctx);
 
 // UART RX消费程序
 void uart_rx_process(UartContext *ctx);
